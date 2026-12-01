@@ -167,6 +167,30 @@ done
 
 **Результат шага:** ≥ 500 транзакций в измерительной фазе, метрики и скриншоты собраны.
 
+### Готовые дашборды — что смотреть
+
+В стеке провижено 9 дашбордов. Для части Б нужны три:
+
+| Дашборд | URL | Что берём |
+|---|---|---|
+| **SMP System Overview** | `/d/system-overview` | `External TPS` (сколько транзакций реально пришло), `P95 Latency (Global)`, `P95 Latency by Service` |
+| **Gateway Observability** | `/d/gateway-observability` | `Latency Percentiles` — p50/p95/p99 отдельными линиями |
+| **RabbitMQ Queues** | `/d/rabbitmq-queues` | backlog: `Ready`, `Unacked`, публикация против потребления, утилизация консьюмеров, DLQ |
+
+**Почему `External TPS`, а не сумма RPS.** Панель считает `sum(rate(http_server_requests_seconds_count{application="gateway", uri="UNKNOWN"}))` — это ровно внешние транзакции. Сумма по всем сервисам завышает примерно в 6 раз: один внешний запрос проходит gateway → switch → authorization → card-management → transaction-logger. Сравнивайте заданный TPS генератора именно с `External TPS`.
+
+**Как читать backlog в RabbitMQ Queues** — три панели по порядку:
+
+1. `Backlog по очередям: Ready` — сколько лежит и ждёт. Плоская низкая линия — норма. Монотонный рост — консьюмер не успевает.
+2. `В полёте по очередям: Unacked` — брокер отдал, подтверждения ещё нет. Пик при нулевом Ready означает работу в полёте, а не затор.
+3. `Публикация против потребления` — published (вход) против delivered+acked (выход). Published выше — очередь будет расти; разрыв между линиями и есть скорость накопления.
+
+Если `Ready` = 0 весь прогон, это **не провал**, а правильный ответ: система держит нагрузку. Чтобы увидеть накопление, нужна нагрузка выше или замедленный консьюмер — так и напишите в интерпретации, а не выдумывайте затор.
+
+> **Пустой график публикации — норма.** `rabbitmq_queue_messages_published_total` появляется только после первой публикации.
+
+> **Типичная ошибка при построении своих панелей** — агрегация без разбивки по `uri`: в одну выборку попадают `/health` (0 мс) и синхронный `POST /api/simulator/terminal/run` (десятки секунд), и p95 показывает 20+ секунд на генераторе. Фильтруйте служебные и управляющие эндпоинты — в `system-overview.json` это сделано через `uri!="/api/simulator/terminal/run"`.
+
 ---
 
 ## Шаг 7. Отчёт по нагрузке (`load-report.md`)
@@ -221,3 +245,7 @@ done
 | Backlog очередей растёт монотонно | консьюмер не догоняет продюсера | это находка, а не ошибка: зафиксировать и разобрать в отчёте |
 | Grafana пустая | профиль `observability` не поднят | `docker compose --profile observability up -d` |
 | Grafana не открывается на :3000 | на 3000 живёт Web Dashboard | Grafana — `http://localhost:3001` |
+| Дашборд `RabbitMQ Queues` пустой | не включён плагин `rabbitmq_prometheus` или нет scrape-таргета | `docker exec smp-rabbitmq rabbitmq-plugins list \| findstr prometheus`; `http://localhost:9090/targets` → job `rabbitmq` должен быть `up` |
+| В метриках очередей нет меток `queue`/`vhost` | не задан `return_per_object_metrics` | проверить монтирование `infra/rabbitmq/advanced.config` и пересоздать контейнер: `docker compose up -d --force-recreate rabbitmq` |
+| Панель «Публикация против потребления» пуста | метрики появляются только после первой публикации | выполнить любой прогон — график заполнится |
+| `External TPS` не совпадает с заданным | генератор не вытягивает TPS или часть запросов отсекает rate limiter | сравнить с фактом прогона; при заданном TPS выше 100 ожидаемы ошибки `429` |
