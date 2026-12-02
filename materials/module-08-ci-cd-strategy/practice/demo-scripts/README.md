@@ -32,16 +32,37 @@ powershell -ExecutionPolicy Bypass -File demo.ps1 -RunAll
 powershell -ExecutionPolicy Bypass -File 03-act3-percentiles.ps1 -OpenDashboard
 ```
 
-Если PowerShell блокирует запуск скриптов, разово разрешите для текущего пользователя:
+### Самый простой способ — `demo.cmd`
+
+```cmd
+demo.cmd
+demo.cmd -RunAll
+```
+
+[`demo.cmd`](demo.cmd) — тонкая обёртка: двойной клик по `.ps1` открывает файл
+в блокноте, а не запускает его. Обёртка сама вызывает `powershell.exe` с
+`-ExecutionPolicy Bypass` и держит окно открытым при ошибке.
+
+Файл намеренно в **ASCII**: `cmd.exe` читает `.cmd` в кодовой странице консоли
+(CP866), и UTF-8 с кириллицей превращается в мусор, ломающий разбор команд.
+
+### Если PowerShell блокирует скрипты
+
+Симптом: `File ... cannot be loaded because running scripts is disabled`.
 
 ```powershell
+# разово для текущего пользователя
 Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+
+# или без изменения политики - только для этого запуска
+powershell -NoProfile -ExecutionPolicy Bypass -File .\demo.ps1
 ```
 
 ## Состав
 
 | Файл | Акт | Что делает |
 |---|---|---|
+| [`demo.cmd`](demo.cmd) | — | ASCII-обёртка для запуска двойным кликом |
 | [`demo.ps1`](demo.ps1) | — | меню: список актов, запуск, «прогнать всё» |
 | [`_common.ps1`](_common.ps1) | — | конфиг, PromQL-хелперы, прогон симулятора, журнал, оформление |
 | [`00-setup.ps1`](00-setup.ps1) | 0 | поднимает стек, ждёт healthy, создаёт карты, прогревает |

@@ -75,9 +75,16 @@ function Invoke-ActScript {
 
     $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $path) + $ExtraArgs
     & powershell.exe @argList
+    $actExitCode = $LASTEXITCODE
+
+    if ($actExitCode -ne 0) {
+        Write-Host ''
+        Write-Host "  [акт завершился с кодом $actExitCode]" -ForegroundColor Red
+    }
 
     Write-Host ''
     Write-Host '  [акт завершён] Нажмите Enter, чтобы вернуться в меню' -ForegroundColor DarkGray -NoNewline
+    # Тот же null-guard: EOF на этом приглашении не должен ронять меню.
     $null = Read-Host
 }
 
@@ -104,7 +111,17 @@ if ($RunAll) {
 
 while ($true) {
     Show-Menu
-    $choice = (Read-Host '  Выберите акт').Trim()
+
+    # Read-Host возвращает $null, когда stdin закрыт (перенаправленный ввод,
+    # запуск из задачи, Ctrl+Z). Вызов .Trim() на $null роняет скрипт с
+    # InvokeMethodOnNull - поэтому проверяем явно и выходим по EOF.
+    $rawChoice = Read-Host '  Выберите акт'
+    if ($null -eq $rawChoice) {
+        Write-Host ''
+        Write-Host '  Ввод завершён (EOF) - выходим из меню.' -ForegroundColor DarkGray
+        exit 0
+    }
+    $choice = $rawChoice.Trim()
 
     switch ($choice) {
         'q' { exit 0 }
