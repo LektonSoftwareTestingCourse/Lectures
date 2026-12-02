@@ -12,7 +12,9 @@
 
 [CmdletBinding()]
 param(
-    [int]$Count = 500,
+    # Прогон длиннее окна rate[60s]: при 500 транзакциях (5 с на 100 TPS)
+    # перцентили считаются по окну, где ещё 55 секунд тишины.
+    [int]$Count = 3000,
     [int]$Tps = 100,
     [switch]$NoLoad,
     [switch]$OpenDashboard

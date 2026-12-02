@@ -10,7 +10,9 @@
 
 [CmdletBinding()]
 param(
-    [int]$Count = 500,
+    # Прогон длиннее окна rate[60s]: при 500 транзакциях на 100 TPS (5 с)
+    # панели Ready/Unacked успевают поймать только один-два скрейпа.
+    [int]$Count = 3000,
     [int]$Tps = 100,
     [switch]$OpenDashboard
 )
