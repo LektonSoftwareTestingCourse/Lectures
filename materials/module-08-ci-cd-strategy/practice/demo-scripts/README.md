@@ -85,7 +85,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\demo.ps1
 |---|---|---|
 | `00b-reset-data.ps1` | `-Level Data` | TRUNCATE операционных таблиц, ~2 с (по умолчанию) |
 | `00b-reset-data.ps1` | `-Level Full` | пересоздать схему + Flyway заново, ~60 с |
-| `00b-reset-data.ps1` | `-EvenBalance 5000000` | одинаковый баланс у активных карт |
+| `00b-reset-data.ps1` | `-EvenBalance 20000000` | одинаковый баланс у активных карт (по умолчанию) |
 | `00b-reset-data.ps1` | `-WhatIf` | показать план, ничего не менять |
 | `00-setup.ps1` | `-SkipWarmup` | не греть стенд — тогда акт 2 покажет warmup честно |
 | `00-setup.ps1` | `-SkipCompose` | стек уже запущен, не поднимать |
@@ -160,8 +160,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\demo.ps1
 ### Как встроить в подготовку
 
 ```powershell
-# 1. Сброс + свежий пул карт с фиксированным балансом
-powershell -ExecutionPolicy Bypass -File 00b-reset-data.ps1 -GenerateCards 500 -EvenBalance 5000000
+# 1. Сброс + свежий пул карт (5000) с фиксированным балансом 20 млн
+powershell -ExecutionPolicy Bypass -File 00b-reset-data.ps1
 
 # 2. Подъём и прогрев (стек уже работает, поэтому -SkipCompose)
 powershell -ExecutionPolicy Bypass -File 00-setup.ps1 -SkipCompose -SkipWarmup
@@ -175,8 +175,8 @@ powershell -ExecutionPolicy Bypass -File demo.ps1
 > **Для практики 8.** Студентам тот же приём нужен, чтобы `load-report.md`
 > был воспроизводим: без сброса `p95` и доля отказов зависят от того, сколько
 > раз до этого гоняли нагрузку. Формулировка для отчёта: «перед прогоном
-> выполнена очистка операционных таблиц, пул карт 500, баланс 5 000 000,
-> прогретые первые 100 транзакций отброшены».
+> выполнена очистка операционных таблиц, пул карт 5000, баланс 20 000 000,
+> прогретые первые 1000 транзакций отброшены».
 
 ## PromQL внутри скриптов
 

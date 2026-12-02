@@ -126,8 +126,8 @@ while ($true) {
     switch ($choice) {
         'q' { exit 0 }
         'a' { Invoke-RunAll }
-        'r' { Invoke-ActScript -File '00b-reset-data.ps1' -ExtraArgs @('-GenerateCards', '500', '-EvenBalance', '5000000') }
-        'R' { Invoke-ActScript -File '00b-reset-data.ps1' -ExtraArgs @('-Level', 'Full', '-GenerateCards', '500', '-EvenBalance', '5000000') }
+        'r' { Invoke-ActScript -File '00b-reset-data.ps1' }
+        'R' { Invoke-ActScript -File '00b-reset-data.ps1' -ExtraArgs @('-Level', 'Full') }
         's' { Invoke-ActScript -File '10-snapshot-metrics.ps1' }
         'd' { Invoke-ActScript -File '09-open-dashboards.ps1' }
         'c' { Invoke-ActScript -File '08-final.ps1' -ExtraArgs @('-ClearJournal') }
