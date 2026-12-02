@@ -32,6 +32,8 @@ $acts = @(
 )
 
 $tools = @(
+    [pscustomobject]@{ N = 'r';  File = '00b-reset-data.ps1';      Title = 'Сброс данных стенда (стабильные цифры)' }
+    [pscustomobject]@{ N = 'R';  File = '00b-reset-data.ps1';      Title = 'Полный сброс: пересоздать схему БД + Flyway' }
     [pscustomobject]@{ N = 's';  File = '10-snapshot-metrics.ps1'; Title = 'Снимок метрик в файл (план Б / заготовка отчёта)' }
     [pscustomobject]@{ N = 'd';  File = '09-open-dashboards.ps1';  Title = 'Открыть все дашборды' }
     [pscustomobject]@{ N = 'c';  File = '08-final.ps1';            Title = 'Очистить журнал прогона (запуск с -ClearJournal)' }
@@ -107,6 +109,8 @@ while ($true) {
     switch ($choice) {
         'q' { exit 0 }
         'a' { Invoke-RunAll }
+        'r' { Invoke-ActScript -File '00b-reset-data.ps1' -ExtraArgs @('-GenerateCards', '500', '-EvenBalance', '5000000') }
+        'R' { Invoke-ActScript -File '00b-reset-data.ps1' -ExtraArgs @('-Level', 'Full', '-GenerateCards', '500', '-EvenBalance', '5000000') }
         's' { Invoke-ActScript -File '10-snapshot-metrics.ps1' }
         'd' { Invoke-ActScript -File '09-open-dashboards.ps1' }
         'c' { Invoke-ActScript -File '08-final.ps1' -ExtraArgs @('-ClearJournal') }
