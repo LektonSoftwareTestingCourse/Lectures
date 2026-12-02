@@ -1,0 +1,139 @@
+﻿# 00-setup.ps1 - подготовка стенда перед демо (за 10 минут до лекции).
+#
+# Что делает:
+#   1. поднимает стек с профилем observability;
+#   2. ждёт, пока сервисы станут healthy;
+#   3. проверяет Gateway, Grafana, Prometheus, RabbitMQ;
+#   4. создаёт пул карт (если его нет);
+#   5. прогревает систему (иначе акт 2 "warmup" не сработает);
+#   6. печатает список вкладок, которые нужно открыть заранее.
+#
+# Запуск:
+#   powershell -ExecutionPolicy Bypass -File 00-setup.ps1
+#   powershell -ExecutionPolicy Bypass -File 00-setup.ps1 -SkipWarmup
+
+[CmdletBinding()]
+param(
+    # Пропустить прогрев - нужен, если хотите показать warmup честно на холодной JVM.
+    [switch]$SkipWarmup,
+
+    # Не поднимать стек (он уже запущен).
+    [switch]$SkipCompose
+)
+
+. "$PSScriptRoot\_common.ps1"
+
+Write-Act -Number '0' -Title 'Подготовка стенда'
+
+# --- 1. Стек -----------------------------------------------------------------
+if ($SkipCompose) {
+    Write-Note 'Подъём стека пропущен (-SkipCompose).'
+}
+else {
+    Write-Do "docker compose --profile observability up -d  (в $($script:PracticDir))"
+    Push-Location $script:PracticDir
+    try {
+        docker compose --profile observability up -d
+        if ($LASTEXITCODE -ne 0) {
+            throw "docker compose вернул код $LASTEXITCODE. Смотрите вывод выше: чаще всего это занятый порт 5432 (остановите чужой postgres) или не запущен Docker Desktop."
+        }
+    }
+    finally {
+        Pop-Location
+    }
+}
+
+# --- 2. Состояние контейнеров ------------------------------------------------
+Write-Do 'docker ps --filter name=smp-'
+docker ps --filter name=smp- --format "table {{.Names}}\t{{.Status}}" | Out-Host
+if ($LASTEXITCODE -ne 0) {
+    Write-Fail 'docker ps не выполнился - проверьте, что Docker Desktop запущен.'
+}
+
+# --- 3. Ожидание готовности --------------------------------------------------
+Write-Host ''
+Write-Host '  Ожидание готовности сервисов:' -ForegroundColor Cyan
+
+$checks = @(
+    @{ Name = 'Prometheus'; Url = "$($script:Urls.Prometheus)/-/ready" }
+    @{ Name = 'Grafana';    Url = "$($script:Urls.Grafana)/api/health" }
+    @{ Name = 'Gateway';    Url = "$($script:Urls.Gateway)/health" }
+    @{ Name = 'Card Mgmt';  Url = "$($script:Urls.CardMgmt)/health" }
+    @{ Name = 'Terminal';   Url = "$($script:Urls.Terminal)/health" }
+    @{ Name = 'RabbitMQ UI'; Url = $script:Urls.RabbitUi }
+)
+
+$failed = @()
+foreach ($check in $checks) {
+    if (-not (Wait-Endpoint -Url $check.Url -Name $check.Name -TimeoutSec 180)) {
+        $failed += $check.Name
+    }
+}
+if ($failed.Count -gt 0) {
+    Write-Fail "Не поднялись: $($failed -join ', '). Смотрите: docker compose logs --tail=100 <сервис>"
+    exit 1
+}
+
+# --- 4. Пул карт -------------------------------------------------------------
+Write-Host ''
+Write-Do 'Проверяю пул карт'
+$cardsBody = @{
+    count = 50
+    bins  = @('400000', '400001', '400002', '400003', '400004')
+} | ConvertTo-Json -Compress
+
+$generated = $null
+try {
+    $generated = Invoke-RestMethod `
+        -Method Post `
+        -Uri "$($script:Urls.CardMgmt)/api/cards/generate" `
+        -ContentType 'application/json; charset=utf-8' `
+        -Body $cardsBody `
+        -TimeoutSec 60
+    Write-Metric -Name 'Сгенерировано карт' -Value ($generated | Out-String).Trim()
+}
+catch {
+    Write-Fail "Не удалось сгенерировать карты: $($_.Exception.Message)"
+    Write-Note 'Если эндпоинт отвечает 409/400, карты уже есть - это не блокер.'
+}
+
+# --- 5. Прогрев --------------------------------------------------------------
+Write-Host ''
+if ($SkipWarmup) {
+    Write-Note 'Прогрев пропущен (-SkipWarmup): акт 2 покажет эффект на холодной JVM.'
+}
+else {
+    Write-Do 'Прогрев: 100 транзакций на 10 TPS (иначе акт 2 не сработает)'
+    $null = Invoke-LoadRun -Count 100 -Tps 10 -Scenario 'normal'
+    Write-Note 'Стенд прогрет. На лекции акт 2 показывайте как "вот что было на холодной системе" - с цифрами из demo-script.md.'
+}
+
+# --- 6. Вкладки --------------------------------------------------------------
+Write-Host ''
+Write-Host '  Откройте вкладки заранее (порядок = порядок показа):' -ForegroundColor Cyan
+$order = @(
+    @{ N = 1; Title = 'System Overview';        Key = 'system-overview' },
+    @{ N = 2; Title = 'Gateway';                Key = 'gateway-observability' },
+    @{ N = 3; Title = 'Terminal-simulator';     Key = 'terminal-simulator-observability' },
+    @{ N = 4; Title = 'RabbitMQ Queues';        Key = 'rabbitmq-queues' },
+    @{ N = 5; Title = 'RabbitMQ UI (резерв)';   Key = 'rabbitmq-ui' }
+)
+foreach ($item in $order) {
+    Write-Host ("    {0}. {1,-24} {2}" -f $item.N, $item.Title, $script:Dashboards[$item.Key]) -ForegroundColor Gray
+}
+
+Write-Host ''
+Write-Note 'В каждом дашборде выставьте Time range = Last 15 minutes и Refresh = 5s, иначе графики стоят на месте.'
+Write-Note 'Открыть все вкладки разом: powershell -ExecutionPolicy Bypass -File 09-open-dashboards.ps1'
+
+# --- 7. Снимок исходных метрик ----------------------------------------------
+Write-Host ''
+Write-Do 'Фиксирую исходное состояние метрик'
+Add-Journal -Act '00-setup' -Data @{
+    ServicesUp = (Get-ServiceUp | ForEach-Object { "$($_.Service)=$($_.Up)" }) -join '; '
+    ExternalTpsTotal = Get-ExternalTpsTotal
+    CardsGenerated = ($generated | Out-String).Trim()
+}
+
+Write-Host ''
+Write-Host '  Стенд готов к демо.' -ForegroundColor Green
