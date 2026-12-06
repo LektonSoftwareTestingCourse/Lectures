@@ -333,24 +333,36 @@ curl -s -X POST http://localhost:8085/api/simulator/terminal/run ^
 cd c:\GIT\github-publish\Practic
 docker compose --profile observability up -d
 docker ps --filter name=smp- --format "{{.Names}}\t{{.Status}}"
-curl -s -X POST http://localhost:8081/api/cards/generate -H "Content-Type: application/json" -d "{\"count\":50,\"bins\":[\"400000\",\"400001\",\"400002\",\"400003\",\"400004\"]}"
 
-# --- АКТ 2: WARMUP (отбросить) ---
-curl -s -X POST http://localhost:8085/api/simulator/terminal/run -H "Content-Type: application/json" -d "{\"count\":100,\"scenario\":\"normal\",\"tps\":10}"
+# Пул карт и баланс: те же значения, что по умолчанию в demo-scripts.
+# 5000 карт на ~15 000 транзакций демо = ~3 платежа на карту.
+# Баланс 20 млн при платеже ~255 тыс. - запас 25x, код 51 не мешает.
+curl -s -X POST http://localhost:8081/api/cards/generate -H "Content-Type: application/json" -d "{\"count\":5000,\"bins\":[\"400000\",\"400001\",\"400002\",\"400003\",\"400004\"]}"
 
-# --- АКТ 3: БАЗА 25 TPS (запомнить p95=44ms, External TPS=24.7) ---
-curl -s -X POST http://localhost:8085/api/simulator/terminal/run -H "Content-Type: application/json" -d "{\"count\":500,\"scenario\":\"normal\",\"tps\":25}"
+# --- АКТ 2: WARMUP (отбросить). 1000 тр / 10 TPS = 100 с, длиннее окна rate[60s] ---
+curl -s -X POST http://localhost:8085/api/simulator/terminal/run -H "Content-Type: application/json" -d "{\"count\":1000,\"scenario\":\"normal\",\"tps\":10}"
 
-# --- АКТ 5-6: КОЛЕНО 100 TPS (сразу смотреть RabbitMQ и Overview) ---
-curl -s -X POST http://localhost:8085/api/simulator/terminal/run -H "Content-Type: application/json" -d "{\"count\":500,\"scenario\":\"normal\",\"tps\":100}"
+# --- АКТ 3: БАЗА 25 TPS (2000 тр = 80 с) ---
+curl -s -X POST http://localhost:8085/api/simulator/terminal/run -H "Content-Type: application/json" -d "{\"count\":2000,\"scenario\":\"normal\",\"tps\":25}"
 
-# --- АКТ 7: ПОТОЛОК ГЕНЕРАТОРА 200 TPS (осторожно: rate limiter даст 429) ---
-curl -s -X POST http://localhost:8085/api/simulator/terminal/run -H "Content-Type: application/json" -d "{\"count\":500,\"scenario\":\"normal\",\"tps\":200}"
+# --- АКТ 4: EXTERNAL TPS 1:1 (2000 тр = 80 с, счётчик должен дать ровно 2000) ---
+curl -s -X POST http://localhost:8085/api/simulator/terminal/run -H "Content-Type: application/json" -d "{\"count\":2000,\"scenario\":\"normal\",\"tps\":25}"
+
+# --- АКТ 5-6: КОЛЕНО 100 TPS (3000 тр = 30 с, сразу смотреть RabbitMQ и Overview) ---
+curl -s -X POST http://localhost:8085/api/simulator/terminal/run -H "Content-Type: application/json" -d "{\"count\":3000,\"scenario\":\"normal\",\"tps\":100}"
+
+# --- АКТ 7: ПОТОЛОК ГЕНЕРАТОРА 200 TPS (2000 тр, осторожно: rate limiter даст 429) ---
+curl -s -X POST http://localhost:8085/api/simulator/terminal/run -H "Content-Type: application/json" -d "{\"count\":2000,\"scenario\":\"normal\",\"tps\":200}"
 ```
+
+> **Почему прогоны длинные.** Панель `External TPS` считает `rate(...[60s])`. Прогон короче минуты занимает лишь часть окна, остальное — нули, и панель честно усредняет: 400 тр за 16 с на 25 TPS дают 6.7 req/s вместо 25. Замерено: при `rate[60s]` прогон 500/25 (20 с) показал 7.38, прогон 3000/25 (121 с) — 24.76 при факте 24.7. Те же числа — в скриптах [`demo-scripts`](demo-scripts/README.md).
 
 ## Шпаргалка: цифры, которые надо помнить
 
+> **Этот прогон снят на старых параметрах** (500 тр на акт, пул 50 карт, случайный баланс 1-50 млн) — отсюда `51` почти в каждом акте. Он остаётся эталоном для сверки перцентилей и формы кривой, но доли отказов в нём уже нет смысла воспроизводить: сейчас пул 5000 и баланс 20 млн, отказов по деньгам не будет.
+
 ### Прогон 01.12.2026 (второй, на прогретом стенде)
+
 
 | Акт | Запрос | Факт | p50 | p95 | p99 | Ошибки |
 |---|---|---:|---:|---:|---:|---:|
