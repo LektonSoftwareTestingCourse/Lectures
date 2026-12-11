@@ -141,7 +141,7 @@
 - [`lecture-15.md`](../slides/lecture-15.md) — нагрузочное тестирование: метрики, ловушки, место в CI
 - [`lecture-16.md`](../slides/lecture-16.md) — риски, coverage map, структура стратегии, защита
 - [`practice-07.md`](../../module-07-e2e/practice/practice-07.md) — баг-репорты и трёхзвенная проверка (вход для сводки дефектов)
-- [`faq-students.md`](../../admin/faq-students.md) — профиль `observability`, дедлайны
+- [`faq-students.md`](../../faq-students.md) — профиль `observability`, дедлайны
 - [`06-terminal-simulator.md`](https://github.com/LektonSoftwareTestingCourse/Practic/blob/main/tz/06-terminal-simulator.md) — режим `start-continuous`, настройка RPS
 - [`api-spec.md`](https://github.com/LektonSoftwareTestingCourse/Practic/blob/main/docs/api-spec.md) — контракты API
 - [`submission-guide.md`](https://github.com/LektonSoftwareTestingCourse/Practic/blob/main/docs/submission-guide.md) — порядок сдачи

@@ -31,8 +31,9 @@
 | Лекция | `materials/module-NN-*/slides/lecture-NN.md` |
 | Практика | `materials/module-NN-*/practice/practice-NN.md` |
 | Требования к сдаваемой работе | `materials/artifacts/artifact-N-*.md` |
-| Дедлайны, FAQ, порядок сдачи | `materials/admin/faq-students.md` |
-| FAQ, описание для вуза, локальная копия РПД | `materials/admin/` |
+| Дедлайны, FAQ, порядок сдачи | `materials/faq-students.md` |
+| Финальная защита: формат и подготовка | `materials/final-defense-guide.md` |
+| Описание для вуза, локальная копия РПД | `materials/DocsForItmoStudents/`, `materials/РПД_Тестирование_ПО_ИТМО.md` |
 
 ## Правила работы
 

@@ -86,7 +86,7 @@
 
 ## См. также
 
-- [`practice-08.md`](../module-08-ci-cd-strategy/practice/practice-08.md) — задание практики 8 (структура `strategy.md`)
-- [`artifact-8-strategy.md`](../artifacts/artifact-8-strategy.md) — шаблон финальной стратегии
+- [`practice-08.md`](module-08-ci-cd-strategy/practice/practice-08.md) — задание практики 8 (структура `strategy.md`)
+- [`artifact-8-strategy.md`](artifacts/artifact-8-strategy.md) — шаблон финальной стратегии
 - [`faq-students.md`](faq-students.md) — дедлайны, сдача работ, политика LLM
-- [`COURSE_SYLLABUS.md`](../../COURSE_SYLLABUS.md) — система оценивания 40+50+10
+- [`COURSE_SYLLABUS.md`](../COURSE_SYLLABUS.md) — система оценивания 40+50+10
